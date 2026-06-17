@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Mole Cable — reclaim iPhone storage over USB.
+set -euo pipefail
+
+MOC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export MOC_ROOT
+export MOC_DRY_RUN="${MOC_DRY_RUN:-false}"
+
+usage() {
+    cat <<'EOF'
+Mole Cable (moc) — deep-clean a cabled iPhone from your Mac.
+
+Usage:
+  moc status        Storage X-ray: space, System Data, apps ranked by size
+  moc junk          Find and remove media-partition junk (preview first)
+  moc apps          Reclaim app cache via uninstall + reinstall (preview first)
+
+Options:
+  --dry-run         Show what would happen; touch nothing
+  --help            Show this help
+EOF
+}
+
+main() {
+    local args=()
+    for a in "$@"; do
+        case "$a" in
+            --dry-run) MOC_DRY_RUN=true ;;
+            --help|-h) usage; return 0 ;;
+            *) args+=("$a") ;;
+        esac
+    done
+    [[ ${#args[@]} -ge 1 ]] || { usage; return 1; }
+    local cmd="${args[0]}"
+    case "$cmd" in
+        status) source "$MOC_ROOT/bin/status.sh"; moc_status ;;
+        junk)   source "$MOC_ROOT/bin/junk.sh";   moc_junk ;;
+        apps)   source "$MOC_ROOT/bin/apps.sh";   moc_apps ;;
+        *) echo "Unknown command: $cmd" >&2; usage >&2; return 1 ;;
+    esac
+}
+
+main "$@"
