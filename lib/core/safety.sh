@@ -24,12 +24,12 @@ validate_afc_path() {
 }
 
 # is_junk_candidate <relpath> -> 0 if path is on the junk allowlist AND valid.
+# Allowlist is temp/partial-download extensions ONLY. We deliberately do NOT
+# treat all of Downloads/ as junk: on a real device that folder holds the system
+# download-manager database (downloads.NN.sqlitedb), not user files.
 is_junk_candidate() {
     local p="${1-}"
     validate_afc_path "$p" || return 1
-    case "$p" in
-        Downloads/*) return 0 ;;
-    esac
     shopt -s nocasematch
     if [[ "$p" =~ \.(tmp|part|partial|download|crdownload)$ ]]; then
         shopt -u nocasematch; return 0

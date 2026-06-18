@@ -40,10 +40,35 @@ delete_junk() {
     done
 }
 
-# AFC walk wrapper (shells out; adapted on-device). Lists the allowlist roots
-# recursively as "<relpath>\t<bytes>". Overridden in tests.
-_afc_walk() {
-    afcclient ls -r Downloads 2>/dev/null | awk '{print "Downloads/" $0 "\t0"}'
+# AFC walk: recurse the media partition emitting "<relpath>\t<bytes>" per file,
+# pruning the big user-media trees (photos/music/etc.) for speed and safety.
+# afcclient has no recursive ls, so we recurse via `ls` + per-entry `info`
+# (st_ifmt distinguishes dir from file; st_size gives bytes). Overridden in tests.
+_afc_walk() { _afc_walk_dir ""; }
+
+_afc_walk_dir() {
+    local dir="$1" entry path info ifmt size
+    while IFS= read -r entry; do
+        [[ -n "$entry" ]] || continue
+        path="${dir:+$dir/}$entry"
+        # Prune large user-media and system stores: they never hold deletable
+        # temp junk and walking them over AFC is slow (per-file round-trips).
+        case "$path" in
+            Photos|Photos/*|Music|Music/*|Podcasts|Podcasts/*|Books|Books/*|\
+            DCIM|DCIM/*|PhotoData|PhotoData/*|PhotoStreamsData|PhotoStreamsData/*|\
+            iTunes_Control|iTunes_Control/*|MediaAnalysis|MediaAnalysis/*|\
+            Purchases|Purchases/*|ManagedPurchases|ManagedPurchases/*|\
+            LoFiCloudAssets|LoFiCloudAssets/*|Radio|Radio/*|Espresso|Espresso/*) continue ;;
+        esac
+        info="$(afcclient info "$path" 2>/dev/null)"
+        ifmt="$(printf '%s' "$info" | awk -F'"' '/st_ifmt/{print $4}')"
+        if [[ "$ifmt" == "S_IFDIR" ]]; then
+            _afc_walk_dir "$path"
+        else
+            size="$(printf '%s' "$info" | awk -F'[:,]' '/st_size/{gsub(/[^0-9]/,"",$2); print $2}')"
+            printf '%s\t%s\n' "$path" "${size:-0}"
+        fi
+    done < <(afcclient ls "${dir:-/}" 2>/dev/null)
 }
 
 moc_junk() {

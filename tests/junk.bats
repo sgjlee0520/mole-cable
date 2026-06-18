@@ -8,13 +8,15 @@ setup() {
   MOC_OPLOG="$BATS_TEST_TMPDIR/oplog"; export MOC_OPLOG
 }
 
-@test "collect_junk keeps only allowlisted candidates with sizes" {
-  listing=$'Downloads/a.tmp\t1000\nDCIM/100APPLE/IMG_1.JPG\t5000000\nRecordings/v.m4a\t2000\nDownloads/b.zip\t3000'
+@test "collect_junk keeps only temp/partial candidates, not arbitrary files" {
+  listing=$'Downloads/a.tmp\t1000\nDCIM/100APPLE/IMG_1.JPG\t5000000\nRecordings/v.m4a\t2000\nDownloads/b.zip\t3000\nCloudAssets/x.part\t4000\nDownloads/downloads.28.sqlitedb\t9000'
   output="$(collect_junk "$listing")"
-  [[ "$output" == *"Downloads/a.tmp"* ]]
-  [[ "$output" == *"Downloads/b.zip"* ]]
-  [[ "$output" != *"IMG_1.JPG"* ]]
-  [[ "$output" != *"Recordings/v.m4a"* ]]
+  [[ "$output" == *"Downloads/a.tmp"* ]]       # .tmp -> junk
+  [[ "$output" == *"CloudAssets/x.part"* ]]    # .part -> junk
+  [[ "$output" != *"b.zip"* ]]                 # arbitrary file -> NOT junk
+  [[ "$output" != *"downloads.28.sqlitedb"* ]] # system download DB -> NEVER junk
+  [[ "$output" != *"IMG_1.JPG"* ]]             # camera roll excluded
+  [[ "$output" != *"Recordings/v.m4a"* ]]      # not on allowlist
 }
 
 @test "render_junk_preview totals the sizes" {

@@ -6,6 +6,11 @@ MOC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export MOC_ROOT
 export MOC_DRY_RUN="${MOC_DRY_RUN:-false}"
 
+# Load shared core libraries the command modules depend on.
+source "$MOC_ROOT/lib/core/ui.sh"
+source "$MOC_ROOT/lib/core/safety.sh"
+source "$MOC_ROOT/lib/core/device.sh"
+
 usage() {
     cat <<'EOF'
 Mole Cable (moc) — deep-clean a cabled iPhone from your Mac.

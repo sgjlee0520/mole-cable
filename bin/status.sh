@@ -32,7 +32,7 @@ build_status_report() {
 moc_status() {
     require_single_device || return 1
     local storage apps
-    storage="$(parse_storage "$(_ideviceinfo_domain com.apple.disk_usage)")"
+    storage="$(parse_storage "$(_device_storage_raw)")"
     apps="$(parse_app_list "$(_app_list_raw)")"
     build_status_report "$storage" "$apps"
 }

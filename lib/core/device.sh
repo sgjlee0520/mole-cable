@@ -4,11 +4,20 @@
 
 # --- External-tool wrappers (shell out; overridden in tests) ---
 _list_device_udids() { idevice_id -l 2>/dev/null; }
-_ideviceinfo_domain() { ideviceinfo -q "$1" 2>/dev/null; }   # $1 = domain
+
+# Emit the two storage keys as "Key: value" lines for parse_storage. The whole
+# com.apple.disk_usage domain returns nothing on iOS 17, but per-key queries work.
+_device_storage_raw() {
+    printf 'TotalDiskCapacity: %s\n' "$(ideviceinfo -q com.apple.disk_usage -k TotalDiskCapacity 2>/dev/null)"
+    printf 'TotalDataAvailable: %s\n' "$(ideviceinfo -q com.apple.disk_usage -k TotalDataAvailable 2>/dev/null)"
+}
+
 _app_list_raw() {
-    # Emit one app per line as: bundleid|name|staticBytes|dynamicBytes
-    # ideviceinstaller is the source; sizes may be blank on modern iOS (see plan risk note).
-    ideviceinstaller list -o list_user 2>/dev/null
+    # Reshape `ideviceinstaller list --user` CSV (bid, "ver", "name") into the
+    # bundleid|name|static|dynamic contract. ideviceinstaller reports no sizes,
+    # so static/dynamic are left empty -> 0 -> rendered "—" (see plan risk note).
+    ideviceinstaller list --user 2>/dev/null \
+        | sed -e '1d' -e 's/^\([^,]*\), *"[^"]*", *"\(.*\)"$/\1|\2||/'
 }
 _afc_remove() { afcclient rm "$1" 2>/dev/null; }              # $1 = media-relative path
 _app_archive() { ideviceinstaller archive "$1" 2>/dev/null; } # $1 = bundleid
